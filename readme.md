@@ -2,7 +2,9 @@
 
 Feito por:
 Hugo de Lima Fiorezzi - Banco de Dados, Classes produto e venda, gitignore e correção de bugs.
+
 Pedro Angelo de Melo - Tela de cadastro de produtos, correção de bugs e link com classes.
+
 Maria Eduarda Alves Duarte - Tela de vendas, tratamento de UI e correção de bugs para melhor funcionalidade. 
 
 ---
