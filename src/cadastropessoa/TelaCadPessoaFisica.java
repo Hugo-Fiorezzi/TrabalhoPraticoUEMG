@@ -171,31 +171,28 @@ public class TelaCadPessoaFisica extends javax.swing.JInternalFrame {
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
         // Gravar
         if(camposPreenchidos()){
-            /*Pessoa pessoa = new Pessoa();
-            pessoa.setNome(txtNome.getText());
-            pessoa.setEndereco(txtEndereco.getText());
-            pessoa.setEmail(txtEmail.getText());*/
             Pessoa pessoa = new PessoaFisica(
                     txtNome.getText(),
                     txtEndereco.getText(),
                     txtEmail.getText(),
                     txtCPF.getText()
             );
-            String mensagem  = "";
+            boolean gravou;
+            String mensagem;
             //se a variável posicao == -1 gravar novo registro
             // senão (!=) atualizar registro
             if(posicao == -1){
-                //adicionar esta pessoa no array listaPessoas na tela principal:
-                telaPrincipal.adicionarPessoaLista(pessoa);
+                gravou = telaPrincipal.adicionarPessoaLista(pessoa);
                 mensagem = "Pessoa cadastrada com sucesso!";
             }else{
-                telaPrincipal.atualizarPessoaLista(pessoa, posicao);
+                gravou = telaPrincipal.atualizarPessoaLista(pessoa, posicao);
                 mensagem = "Pessoa atualizada com sucesso!";
             }
-            limparTela();
-            posicao = -1;
-            JOptionPane.showMessageDialog(null, 
-                    mensagem);
+            if(gravou){
+                limparTela();
+                posicao = -1;
+                JOptionPane.showMessageDialog(null, mensagem);
+            }
         }else{
             JOptionPane.showMessageDialog(null, 
                     "Preencha todos os campos!");
@@ -261,8 +258,7 @@ public class TelaCadPessoaFisica extends javax.swing.JInternalFrame {
                 "Deseja realmente excluir esta pessoa?",
                 "Confirmar exclusão",
                 JOptionPane.YES_NO_OPTION);
-        if (resposta == JOptionPane.YES_OPTION) {
-            telaPrincipal.removerPessoaLista(posicao);
+        if (resposta == JOptionPane.YES_OPTION && telaPrincipal.removerPessoaLista(posicao)) {
             limparTela();
             posicao = -1;
             JOptionPane.showMessageDialog(null, "Pessoa excluída com sucesso!");
