@@ -1,105 +1,143 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JInternalFrame.java to edit this template
- */
 package cadastropessoa;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
-/**
- *
- * @author peuan
- */
 public class TelaCadProduto extends javax.swing.JInternalFrame {
-    
-private ProdutoDAO produtoDAO = new ProdutoDAO();
-private PessoaDAO pessoaDAO = new PessoaDAO();
 
-private List<PessoaJuridica> fornecedores = new ArrayList<>();
-private List<Produto> produtos = new ArrayList<>();
+    private static final Locale BRASIL = Locale.forLanguageTag("pt-BR");
 
-    /**
-     * Creates new form TelaCadProduto
-     */
-  public TelaCadProduto() {
+    private final ProdutoDAO produtoDAO = new ProdutoDAO();
+    private final PessoaDAO pessoaDAO = new PessoaDAO();
 
-    initComponents();
+    private final List<PessoaJuridica> fornecedores = new ArrayList<>();
+    private List<Produto> produtos = new ArrayList<>();
+    private int posicao = -1;
 
-    configurarTabela();
-    carregarFornecedores();
-    carregarProdutos();
+    public TelaCadProduto() {
+        initComponents();
+        carregarFornecedores();
+        carregarProdutos();
+        limparCampos();
 
-    btnExcluir.addActionListener(evt -> btnExcluirActionPerformed(evt));
+        tblProdutos.getSelectionModel().addListSelectionListener(evt -> {
+            int linha = tblProdutos.getSelectedRow();
+            if (!evt.getValueIsAdjusting() && linha != -1 && linha != posicao) {
+                mostrarProduto(linha);
+            }
+        });
+    }
 
-    btnLimpar.addActionListener(evt -> btnLimparActionPerformed(evt));
-
-    tblProdutos.getSelectionModel().addListSelectionListener(evt -> {
-        if (!evt.getValueIsAdjusting()) {
-            selecionarProduto();
+    private void carregarFornecedores() {
+        fornecedores.clear();
+        cbFornecedor.removeAllItems();
+        for (Pessoa pessoa : pessoaDAO.listar()) {
+            if (pessoa instanceof PessoaJuridica) {
+                fornecedores.add((PessoaJuridica) pessoa);
+                cbFornecedor.addItem(pessoa.getNome());
+            }
         }
-    });
-}
-    private void configurarTabela() {
+        cbFornecedor.setSelectedIndex(-1);
+    }
 
-    DefaultTableModel modelo = new DefaultTableModel(
-        new Object[][] {},
-        new String[] {
-            "ID", "Nome", "Preço", "Qtd Estoque", "Fornecedor"
-        }
-    ) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
-
-    tblProdutos.setModel(modelo);
-}
-
-private void carregarFornecedores() {
-
-    fornecedores.clear();
-    cbFornecedor.removeAllItems();
-
-    List<Pessoa> pessoas = pessoaDAO.listar();
-
-    for (Pessoa pessoa : pessoas) {
-
-        if (pessoa instanceof PessoaJuridica) {
-
-            PessoaJuridica fornecedor = (PessoaJuridica) pessoa;
-
-            fornecedores.add(fornecedor);
-            cbFornecedor.addItem(fornecedor.getNome());
+    private void carregarProdutos() {
+        produtos = produtoDAO.listar();
+        DefaultTableModel modelo = (DefaultTableModel) tblProdutos.getModel();
+        modelo.setRowCount(0);
+        for (Produto produto : produtos) {
+            modelo.addRow(new Object[] {
+                produto.getId(),
+                produto.getNome(),
+                "R$ " + formatarValor(produto.getPreco()),
+                produto.getEstoque(),
+                produto.getFornecedor().getNome()
+            });
         }
     }
-}
 
-private void carregarProdutos() {
-
-    produtos = produtoDAO.listar();
-
-    DefaultTableModel modelo =
-            (DefaultTableModel) tblProdutos.getModel();
-
-    modelo.setRowCount(0);
-
-    for (Produto produto : produtos) {
-
-        modelo.addRow(new Object[] {
-        produto.getId(),
-        produto.getNome(),
-        produto.getPreco(),
-        produto.getEstoque(),
-        produto.getFornecedor() != null
-        ? produto.getFornecedor().getNome()
-        : "Sem fornecedor"
-});
+    private String formatarValor(double valor) {
+        return String.format(BRASIL, "%.2f", valor);
     }
-}
 
+    private void mostrarProduto(int indice) {
+        posicao = indice;
+        Produto produto = produtos.get(indice);
+        txtNome.setText(produto.getNome());
+        txtPreco.setText(formatarValor(produto.getPreco()));
+        txtEstoque.setText(String.valueOf(produto.getEstoque()));
+
+        cbFornecedor.setSelectedIndex(-1);
+        for (int i = 0; i < fornecedores.size(); i++) {
+            if (fornecedores.get(i).getId().equals(produto.getFornecedor().getId())) {
+                cbFornecedor.setSelectedIndex(i);
+                break;
+            }
+        }
+
+        tblProdutos.setRowSelectionInterval(indice, indice);
+        tblProdutos.scrollRectToVisible(tblProdutos.getCellRect(indice, 0, true));
+        lblPosicao.setText("Produto " + (indice + 1) + " de " + produtos.size());
+    }
+
+    private void limparCampos() {
+        posicao = -1;
+        txtNome.setText("");
+        txtPreco.setText("");
+        txtEstoque.setText("");
+        cbFornecedor.setSelectedIndex(-1);
+        tblProdutos.clearSelection();
+        lblPosicao.setText("Novo produto");
+        txtNome.requestFocusInWindow();
+    }
+
+    private Produto lerProdutoDaTela() {
+        String nome = txtNome.getText().trim();
+        String textoPreco = txtPreco.getText().trim();
+        String textoEstoque = txtEstoque.getText().trim();
+
+        if (nome.isEmpty() || textoPreco.isEmpty() || textoEstoque.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Preencha todos os campos: nome, preço e estoque.");
+            return null;
+        }
+        if (fornecedores.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Não há fornecedores. Cadastre uma Pessoa Jurídica antes de cadastrar produtos.");
+            return null;
+        }
+        int indiceFornecedor = cbFornecedor.getSelectedIndex();
+        if (indiceFornecedor == -1) {
+            JOptionPane.showMessageDialog(this, "Selecione o fornecedor do produto.");
+            return null;
+        }
+
+        double preco;
+        try {
+            preco = Double.parseDouble(textoPreco.replace(",", "."));
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Preço inválido. Digite apenas números, ex.: 10,50");
+            return null;
+        }
+        int estoque;
+        try {
+            estoque = Integer.parseInt(textoEstoque);
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Estoque inválido. Digite um número inteiro, ex.: 20");
+            return null;
+        }
+        if (preco <= 0) {
+            JOptionPane.showMessageDialog(this, "O preço deve ser maior que zero.");
+            return null;
+        }
+        if (estoque < 0) {
+            JOptionPane.showMessageDialog(this, "O estoque não pode ser negativo.");
+            return null;
+        }
+
+        return new Produto(nome, preco, estoque, fornecedores.get(indiceFornecedor));
+    }
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
@@ -109,84 +147,99 @@ private void carregarProdutos() {
         lblPreco = new javax.swing.JLabel();
         lblEstoque = new javax.swing.JLabel();
         lblFornecedor = new javax.swing.JLabel();
-        btnSalvar = new javax.swing.JButton();
-        btnAtualizar = new javax.swing.JButton();
-        btnExcluir = new javax.swing.JButton();
-        btnLimpar = new javax.swing.JButton();
         txtNome = new javax.swing.JTextField();
         txtPreco = new javax.swing.JTextField();
         txtEstoque = new javax.swing.JTextField();
         cbFornecedor = new javax.swing.JComboBox<>();
+        btnGravar = new javax.swing.JButton();
+        btnNovo = new javax.swing.JButton();
+        btnExcluir = new javax.swing.JButton();
+        btnListar = new javax.swing.JButton();
+        btnAnterior = new javax.swing.JButton();
+        lblPosicao = new javax.swing.JLabel();
+        btnProximo = new javax.swing.JButton();
         jScrollPane1 = new javax.swing.JScrollPane();
         tblProdutos = new javax.swing.JTable();
 
+        setClosable(true);
         setMaximizable(true);
         setResizable(true);
-        setTitle("Cadastro Produtos");
+        setTitle("Cadastro de Produtos");
 
-        lblNome.setText("Nome do Produto");
+        lblNome.setText("Nome:");
 
-        lblPreco.setText("Preço");
+        lblPreco.setText("Preço (R$):");
 
-        lblEstoque.setText("Qtd no estoque");
+        lblEstoque.setText("Estoque:");
 
-        lblFornecedor.setText("Fornecedor");
+        lblFornecedor.setText("Fornecedor:");
 
-        btnSalvar.setText("Salvar");
-        btnSalvar.addActionListener(new java.awt.event.ActionListener() {
+        btnGravar.setText("Gravar");
+        btnGravar.setToolTipText("Grava um produto novo ou atualiza o produto exibido");
+        btnGravar.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnSalvarActionPerformed(evt);
+                btnGravarActionPerformed(evt);
             }
         });
 
-        btnAtualizar.setText("Atualizar");
-        btnAtualizar.setActionCommand("");
-        btnAtualizar.addActionListener(new java.awt.event.ActionListener() {
+        btnNovo.setText("Novo");
+        btnNovo.setToolTipText("Limpa a tela para cadastrar um produto novo");
+        btnNovo.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnAtualizarActionPerformed(evt);
+                btnNovoActionPerformed(evt);
             }
         });
 
-        btnExcluir.setText("Excluir ");
-
-        btnLimpar.setText("Limpar");
-
-        txtNome.addActionListener(new java.awt.event.ActionListener() {
+        btnExcluir.setText("Excluir");
+        btnExcluir.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                txtNomeActionPerformed(evt);
+                btnExcluirActionPerformed(evt);
             }
         });
 
-        txtPreco.addActionListener(new java.awt.event.ActionListener() {
+        btnListar.setText("Listar");
+        btnListar.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                txtPrecoActionPerformed(evt);
+                btnListarActionPerformed(evt);
             }
         });
 
-        txtEstoque.addActionListener(new java.awt.event.ActionListener() {
+        btnAnterior.setText("◀");
+        btnAnterior.setToolTipText("Produto anterior");
+        btnAnterior.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                txtEstoqueActionPerformed(evt);
+                btnAnteriorActionPerformed(evt);
             }
         });
 
-        cbFornecedor.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
-        cbFornecedor.addActionListener(new java.awt.event.ActionListener() {
+        lblPosicao.setText("Novo produto");
+
+        btnProximo.setText("▶");
+        btnProximo.setToolTipText("Próximo produto");
+        btnProximo.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                cbFornecedorActionPerformed(evt);
+                btnProximoActionPerformed(evt);
             }
         });
 
         tblProdutos.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
-                {null, null, null, null, null},
-                {null, null, null, null, null},
-                {null, null, null, null, null},
-                {null, null, null, null, null}
+
             },
             new String [] {
-                "ID", "Nome", "Preço", "Qtd Estoque", "Fornecedor"
+                "ID", "Nome", "Preço", "Estoque", "Fornecedor"
             }
-        ));
+        ) {
+            boolean[] canEdit = new boolean [] {
+                false, false, false, false, false
+            };
+
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return canEdit [columnIndex];
+            }
+        });
+        tblProdutos.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tblProdutos.getTableHeader().setReorderingAllowed(false);
         jScrollPane1.setViewportView(tblProdutos);
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
@@ -197,299 +250,175 @@ private void carregarProdutos() {
                 .addContainerGap()
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 0, Short.MAX_VALUE)
-                        .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(btnSalvar)
-                        .addGap(18, 18, 18)
-                        .addComponent(btnAtualizar)
-                        .addGap(27, 27, 27)
-                        .addComponent(btnExcluir)
-                        .addGap(30, 30, 30)
-                        .addComponent(btnLimpar)
-                        .addContainerGap(37, Short.MAX_VALUE))
-                    .addGroup(layout.createSequentialGroup()
                         .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addComponent(lblNome, javax.swing.GroupLayout.PREFERRED_SIZE, 131, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(lblFornecedor)
+                            .addComponent(lblNome)
                             .addComponent(lblPreco)
-                            .addComponent(lblEstoque))
+                            .addComponent(lblEstoque)
+                            .addComponent(lblFornecedor))
+                        .addGap(18, 18, 18)
                         .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addGroup(layout.createSequentialGroup()
-                                .addGap(151, 151, 151)
-                                .addComponent(cbFornecedor, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addGap(0, 0, Short.MAX_VALUE))
-                            .addGroup(layout.createSequentialGroup()
-                                .addGap(89, 89, 89)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(txtPreco)
-                                    .addComponent(txtNome)
-                                    .addComponent(txtEstoque))
-                                .addContainerGap())))))
+                            .addComponent(txtNome)
+                            .addComponent(txtPreco)
+                            .addComponent(txtEstoque)
+                            .addComponent(cbFornecedor, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(btnGravar)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(btnNovo)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(btnExcluir)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(btnListar)
+                        .addGap(0, 0, Short.MAX_VALUE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(btnAnterior)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(lblPosicao)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(btnProximo)
+                        .addGap(0, 0, Short.MAX_VALUE))
+                    .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 520, Short.MAX_VALUE))
+                .addContainerGap())
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
+                .addContainerGap()
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblNome, javax.swing.GroupLayout.PREFERRED_SIZE, 41, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(lblNome)
                     .addComponent(txtNome, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(lblPreco)
                     .addComponent(txtPreco, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(21, 21, 21)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(lblEstoque)
                     .addComponent(txtEstoque, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(18, 18, 18)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(lblFornecedor)
                     .addComponent(cbFornecedor, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(32, 32, 32)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(btnLimpar)
-                    .addComponent(btnExcluir)
-                    .addComponent(btnAtualizar)
-                    .addComponent(btnSalvar))
                 .addGap(18, 18, 18)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 285, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(38, Short.MAX_VALUE))
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(btnGravar)
+                    .addComponent(btnNovo)
+                    .addComponent(btnExcluir)
+                    .addComponent(btnListar))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(btnAnterior)
+                    .addComponent(lblPosicao)
+                    .addComponent(btnProximo))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 220, Short.MAX_VALUE)
+                .addContainerGap())
         );
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
-    private void btnSalvarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnSalvarActionPerformed
-        try {
-
-        String nome = txtNome.getText().trim();
-        double preco = Double.parseDouble(
-            txtPreco.getText().replace(",", ".")
-        );
-        int estoque = Integer.parseInt(txtEstoque.getText());
-
-        int indice = cbFornecedor.getSelectedIndex();
-
-        if (nome.isEmpty() || indice == -1) {
-            javax.swing.JOptionPane.showMessageDialog(
-                this,
-                "Preencha todos os campos!"
-            );
+    private void btnGravarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnGravarActionPerformed
+        Produto produto = lerProdutoDaTela();
+        if (produto == null) {
             return;
         }
-
-        if (preco <= 0 || estoque < 0) {
-            javax.swing.JOptionPane.showMessageDialog(
-                this,
-                "Preço deve ser maior que zero e estoque não pode ser negativo."
-            );
-            return;
+        boolean gravou;
+        String mensagem;
+        if (posicao == -1) {
+            gravou = produtoDAO.inserir(produto);
+            mensagem = "Produto cadastrado com sucesso!";
+        } else {
+            produto.setId(produtos.get(posicao).getId());
+            gravou = produtoDAO.atualizar(produto);
+            mensagem = "Produto atualizado com sucesso!";
         }
-
-        PessoaJuridica fornecedor = fornecedores.get(indice);
-
-        Produto produto = new Produto(
-            nome,
-            preco,
-            estoque,
-            fornecedor
-        );
-
-        if (produtoDAO.inserir(produto)) {
-
-            javax.swing.JOptionPane.showMessageDialog(
-                this,
-                "Produto cadastrado com sucesso!"
-            );
-
-            carregarProdutos();
-
-            txtNome.setText("");
-            txtPreco.setText("");
-            txtEstoque.setText("");
-            cbFornecedor.setSelectedIndex(-1);
-
-        }
-
-    } catch (NumberFormatException e) {
-
-        javax.swing.JOptionPane.showMessageDialog(
-            this,
-            "Informe um preço e uma quantidade válidos!"
-        );
-
-    }
-    }//GEN-LAST:event_btnSalvarActionPerformed
-
-    private void btnAtualizarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAtualizarActionPerformed
- int linha = tblProdutos.getSelectedRow();
-
-    if (linha == -1) {
-        javax.swing.JOptionPane.showMessageDialog(
-            this,
-            "Selecione um produto na tabela para atualizar!"
-        );
-        return;
-    }
-
-    try {
-
-        String nome = txtNome.getText().trim();
-        double preco = Double.parseDouble(
-            txtPreco.getText().replace(",", ".")
-        );
-        int estoque = Integer.parseInt(txtEstoque.getText());
-
-        int indiceFornecedor = cbFornecedor.getSelectedIndex();
-
-        if (nome.isEmpty() || indiceFornecedor == -1) {
-            javax.swing.JOptionPane.showMessageDialog(
-                this,
-                "Preencha todos os campos!"
-            );
-            return;
-        }
-
-        if (preco <= 0 || estoque < 0) {
-            javax.swing.JOptionPane.showMessageDialog(
-                this,
-                "Preço deve ser maior que zero e estoque não pode ser negativo."
-            );
-            return;
-        }
-
-        Produto produto = produtos.get(linha);
-
-        produto.setNome(nome);
-        produto.setPreco(preco);
-        produto.setEstoque(estoque);
-        produto.setFornecedor(fornecedores.get(indiceFornecedor));
-
-        if (produtoDAO.atualizar(produto)) {
-
-            javax.swing.JOptionPane.showMessageDialog(
-                this,
-                "Produto atualizado com sucesso!"
-            );
-
+        if (gravou) {
+            JOptionPane.showMessageDialog(this, mensagem);
             carregarProdutos();
             limparCampos();
         }
+    }//GEN-LAST:event_btnGravarActionPerformed
 
-    } catch (NumberFormatException e) {
+    private void btnNovoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNovoActionPerformed
+        carregarFornecedores();
+        limparCampos();
+    }//GEN-LAST:event_btnNovoActionPerformed
 
-        javax.swing.JOptionPane.showMessageDialog(
-            this,
-            "Informe um preço e uma quantidade válidos!"
-        );
-    }
-    }//GEN-LAST:event_btnAtualizarActionPerformed
-private void btnExcluirActionPerformed(java.awt.event.ActionEvent evt) {
-
-    int linha = tblProdutos.getSelectedRow();
-
-    if (linha == -1) {
-        javax.swing.JOptionPane.showMessageDialog(
-            this,
-            "Selecione um produto na tabela para excluir!"
-        );
-        return;
-    }
-
-    int resposta = javax.swing.JOptionPane.showConfirmDialog(
-        this,
-        "Deseja realmente excluir este produto?",
-        "Confirmar exclusão",
-        javax.swing.JOptionPane.YES_NO_OPTION
-    );
-
-    if (resposta == javax.swing.JOptionPane.YES_OPTION) {
-
-        Produto produto = produtos.get(linha);
-
-        if (produtoDAO.excluir(produto)) {
-
-            javax.swing.JOptionPane.showMessageDialog(
-                this,
-                "Produto excluído com sucesso!"
-            );
-
+    private void btnExcluirActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnExcluirActionPerformed
+        if (posicao == -1) {
+            JOptionPane.showMessageDialog(this,
+                    "Nenhum produto está sendo exibido para excluir!\n"
+                    + "Use ◀ ▶ ou clique num produto da tabela.");
+            return;
+        }
+        Produto produto = produtos.get(posicao);
+        int resposta = JOptionPane.showConfirmDialog(this,
+                "Deseja realmente excluir o produto \"" + produto.getNome() + "\"?",
+                "Confirmar exclusão",
+                JOptionPane.YES_NO_OPTION);
+        if (resposta == JOptionPane.YES_OPTION && produtoDAO.excluir(produto)) {
+            JOptionPane.showMessageDialog(this, "Produto excluído com sucesso!");
             carregarProdutos();
             limparCampos();
         }
-    }
-}
-  
-private void btnLimparActionPerformed(java.awt.event.ActionEvent evt) {
-    limparCampos();
-}
+    }//GEN-LAST:event_btnExcluirActionPerformed
 
-private void limparCampos() {
-
-    txtNome.setText("");
-    txtPreco.setText("");
-    txtEstoque.setText("");
-
-    if (cbFornecedor.getItemCount() > 0) {
-        cbFornecedor.setSelectedIndex(0);
-    }
-
-    tblProdutos.clearSelection();
-}
-
-private void selecionarProduto() {
-
-    int linha = tblProdutos.getSelectedRow();
-
-    if (linha != -1 && linha < produtos.size()) {
-
-        Produto produto = produtos.get(linha);
-
-        txtNome.setText(produto.getNome());
-        txtPreco.setText(String.valueOf(produto.getPreco()));
-        txtEstoque.setText(String.valueOf(produto.getEstoque()));
-
-        if (produto.getFornecedor() != null) {
-
-            for (int i = 0; i < fornecedores.size(); i++) {
-
-                if (fornecedores.get(i).getId().equals(
-                    produto.getFornecedor().getId()
-                )) {
-                    cbFornecedor.setSelectedIndex(i);
-                    break;
-                }
-            }
+    private void btnListarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnListarActionPerformed
+        carregarProdutos();
+        limparCampos();
+        if (produtos.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nenhum produto cadastrado.");
+            return;
         }
-    }
-}
-    private void txtNomeActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtNomeActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_txtNomeActionPerformed
+        StringBuilder texto = new StringBuilder();
+        for (Produto p : produtos) {
+            texto.append(p.toString()).append("\n --------- \n");
+        }
+        JOptionPane.showMessageDialog(this, texto.toString());
+    }//GEN-LAST:event_btnListarActionPerformed
 
-    private void cbFornecedorActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cbFornecedorActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_cbFornecedorActionPerformed
+    private void btnAnteriorActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAnteriorActionPerformed
+        if (produtos.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nenhum produto cadastrado.");
+            return;
+        }
+        int anterior = (posicao == -1) ? produtos.size() - 1 : posicao - 1;
+        if (anterior >= 0) {
+            mostrarProduto(anterior);
+        } else {
+            JOptionPane.showMessageDialog(this, "Não existem mais produtos no cadastro");
+            limparCampos();
+        }
+    }//GEN-LAST:event_btnAnteriorActionPerformed
 
-    private void txtPrecoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtPrecoActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_txtPrecoActionPerformed
-
-    private void txtEstoqueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtEstoqueActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_txtEstoqueActionPerformed
-
+    private void btnProximoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnProximoActionPerformed
+        if (produtos.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nenhum produto cadastrado.");
+            return;
+        }
+        int proximo = posicao + 1;
+        if (proximo < produtos.size()) {
+            mostrarProduto(proximo);
+        } else {
+            JOptionPane.showMessageDialog(this, "Não existem mais produtos no cadastro");
+            limparCampos();
+        }
+    }//GEN-LAST:event_btnProximoActionPerformed
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton btnAtualizar;
+    private javax.swing.JButton btnAnterior;
     private javax.swing.JButton btnExcluir;
-    private javax.swing.JButton btnLimpar;
-    private javax.swing.JButton btnSalvar;
+    private javax.swing.JButton btnGravar;
+    private javax.swing.JButton btnListar;
+    private javax.swing.JButton btnNovo;
+    private javax.swing.JButton btnProximo;
     private javax.swing.JComboBox<String> cbFornecedor;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JLabel lblEstoque;
     private javax.swing.JLabel lblFornecedor;
     private javax.swing.JLabel lblNome;
+    private javax.swing.JLabel lblPosicao;
     private javax.swing.JLabel lblPreco;
     private javax.swing.JTable tblProdutos;
     private javax.swing.JTextField txtEstoque;
