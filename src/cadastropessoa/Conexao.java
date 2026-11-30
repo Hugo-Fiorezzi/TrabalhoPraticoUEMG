@@ -36,6 +36,14 @@ public class Conexao {
         }
     }
 
+    public static boolean testarConexao() {
+        try(Connection con = getConexao()){
+            return con != null;
+        }catch(SQLException ex){
+            return false;
+        }
+    }
+
     //cria a base de dados a partir do banco_dados.sql, caso ela ainda não exista
     public static void criarBaseDados() {
         //conecta no servidor, sem escolher a base (ela pode não existir)
