@@ -4,6 +4,7 @@
  */
 package cadastropessoa;
 
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JOptionPane;
@@ -23,14 +24,6 @@ public class TelaPrincipal extends javax.swing.JFrame {
     public TelaPrincipal() {
         initComponents();
         atualizarBaseDados();
-        
-        /*
-        if(Conexao.getConexao() != null){
-            PessoaDAO pessoaDAO = new PessoaDAO();
-            listaPessoa = pessoaDAO.listar();
-        }*/
-            //System.out.println("Conectou!");
-        
     }
 
     /**
@@ -42,20 +35,19 @@ public class TelaPrincipal extends javax.swing.JFrame {
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
-        jMenuItem5 = new javax.swing.JMenuItem();
         jDesktopPane1 = new javax.swing.JDesktopPane();
         jMenuBar1 = new javax.swing.JMenuBar();
         jMenu1 = new javax.swing.JMenu();
         jMenuItem1 = new javax.swing.JMenuItem();
         jMenuItem4 = new javax.swing.JMenuItem();
-        jMenuItem2 = new javax.swing.JMenuItem();
+        jMenuItemProdutos = new javax.swing.JMenuItem();
+        jMenuItemVendas = new javax.swing.JMenuItem();
         jSeparator1 = new javax.swing.JPopupMenu.Separator();
         jMenuItem3 = new javax.swing.JMenuItem();
         jMenu3 = new javax.swing.JMenu();
         jMenuItem6 = new javax.swing.JMenuItem();
+        jMenuItemListarVendas = new javax.swing.JMenuItem();
         jMenu2 = new javax.swing.JMenu();
-
-        jMenuItem5.setText("jMenuItem5");
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         setTitle("Cadastro de Pessoas");
@@ -91,8 +83,21 @@ public class TelaPrincipal extends javax.swing.JFrame {
         });
         jMenu1.add(jMenuItem4);
 
-        jMenuItem2.setText("Endereços");
-        jMenu1.add(jMenuItem2);
+        jMenuItemProdutos.setText("Produtos");
+        jMenuItemProdutos.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jMenuItemProdutosActionPerformed(evt);
+            }
+        });
+        jMenu1.add(jMenuItemProdutos);
+
+        jMenuItemVendas.setText("Vendas");
+        jMenuItemVendas.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jMenuItemVendasActionPerformed(evt);
+            }
+        });
+        jMenu1.add(jMenuItemVendas);
         jMenu1.add(jSeparator1);
 
         jMenuItem3.setText("Sair");
@@ -115,13 +120,21 @@ public class TelaPrincipal extends javax.swing.JFrame {
         });
         jMenu3.add(jMenuItem6);
 
+        jMenuItemListarVendas.setText("Listar vendas");
+        jMenuItemListarVendas.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jMenuItemListarVendasActionPerformed(evt);
+            }
+        });
+        jMenu3.add(jMenuItemListarVendas);
+
         jMenuBar1.add(jMenu3);
 
         jMenu2.setText("Sair");
         jMenu2.setToolTipText("Opção de sair da aplicação");
-        jMenu2.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jMenu2ActionPerformed(evt);
+        jMenu2.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                jMenu2MouseClicked(evt);
             }
         });
         jMenuBar1.add(jMenu2);
@@ -145,7 +158,6 @@ public class TelaPrincipal extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void jMenuItem1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItem1ActionPerformed
-        // TODO add your handling code here:
         TelaCadPessoaFisica telaCadPessoa = new TelaCadPessoaFisica(this);
         jDesktopPane1.add(telaCadPessoa);
         telaCadPessoa.setVisible(true);
@@ -153,17 +165,14 @@ public class TelaPrincipal extends javax.swing.JFrame {
     }//GEN-LAST:event_jMenuItem1ActionPerformed
 
     private void jMenuItem3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItem3ActionPerformed
-        // TODO add your handling code here:
         System.exit(0);
     }//GEN-LAST:event_jMenuItem3ActionPerformed
 
-    private void jMenu2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenu2ActionPerformed
-        // TODO add your handling code here:
+    private void jMenu2MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_jMenu2MouseClicked
         System.exit(0);
-    }//GEN-LAST:event_jMenu2ActionPerformed
+    }//GEN-LAST:event_jMenu2MouseClicked
 
     private void jMenuItem4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItem4ActionPerformed
-        // TODO add your handling code here:
         TelaCadPessoaJuridica telaCadPessoa = new TelaCadPessoaJuridica(this);
         jDesktopPane1.add(telaCadPessoa);
         telaCadPessoa.setVisible(true);
@@ -178,8 +187,44 @@ public class TelaPrincipal extends javax.swing.JFrame {
             //+= ==> texto = texto + concatenar            
             texto += p.toString() + "\n --------- \n";
         }
-        JOptionPane.showMessageDialog(null, texto);        
+        JOptionPane.showMessageDialog(null, texto);
     }//GEN-LAST:event_jMenuItem6ActionPerformed
+
+    private void jMenuItemProdutosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemProdutosActionPerformed
+        TelaCadProduto telaCadProduto = new TelaCadProduto();
+        jDesktopPane1.add(telaCadProduto);
+        telaCadProduto.setVisible(true);
+    }//GEN-LAST:event_jMenuItemProdutosActionPerformed
+
+    private void jMenuItemVendasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemVendasActionPerformed
+        TelaVenda telaVenda = new TelaVenda();
+        jDesktopPane1.add(telaVenda);
+        telaVenda.setVisible(true);
+    }//GEN-LAST:event_jMenuItemVendasActionPerformed
+
+    private void jMenuItemListarVendasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemListarVendasActionPerformed
+        VendaDAO vendaDAO = new VendaDAO();
+        List<Venda> vendas = vendaDAO.listar();
+        if(vendas.isEmpty()){
+            JOptionPane.showMessageDialog(null, "Nenhuma venda registrada.");
+            return;
+        }
+        DateTimeFormatter formatoData = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        StringBuilder texto = new StringBuilder();
+        for(Venda v : vendas){
+            texto.append("Venda nº ").append(v.getId())
+                 .append(" - ").append(v.getDataVenda().format(formatoData)).append("\n")
+                 .append("Cliente: ").append(v.getCliente().getNome()).append("\n");
+            for(ItemVenda item : v.getItens()){
+                texto.append("   ").append(item.getQuantidade()).append(" x ")
+                     .append(item.getProduto().getNome())
+                     .append(String.format(" (R$ %.2f)", item.getValorUnitario())).append("\n");
+            }
+            texto.append(String.format("Total: R$ %.2f", vendaDAO.calcularTotal(v.getId())))
+                 .append("\n --------- \n");
+        }
+        JOptionPane.showMessageDialog(null, texto.toString());
+    }//GEN-LAST:event_jMenuItemListarVendasActionPerformed
 
     /**
      * @param args the command line arguments
@@ -223,11 +268,12 @@ public class TelaPrincipal extends javax.swing.JFrame {
     private javax.swing.JMenu jMenu3;
     private javax.swing.JMenuBar jMenuBar1;
     private javax.swing.JMenuItem jMenuItem1;
-    private javax.swing.JMenuItem jMenuItem2;
     private javax.swing.JMenuItem jMenuItem3;
     private javax.swing.JMenuItem jMenuItem4;
-    private javax.swing.JMenuItem jMenuItem5;
     private javax.swing.JMenuItem jMenuItem6;
+    private javax.swing.JMenuItem jMenuItemListarVendas;
+    private javax.swing.JMenuItem jMenuItemProdutos;
+    private javax.swing.JMenuItem jMenuItemVendas;
     private javax.swing.JPopupMenu.Separator jSeparator1;
     // End of variables declaration//GEN-END:variables
 
@@ -239,43 +285,43 @@ public class TelaPrincipal extends javax.swing.JFrame {
         this.listaPessoa = listaPessoa;
     }
     
-    public void adicionarPessoaLista(Pessoa pessoa){
-        //adicionar na lista
-        //this.listaPessoa.add(pessoa);
-        if(Conexao.getConexao() != null){
-            PessoaDAO pessoaDAO = new PessoaDAO();            
-            pessoaDAO.inserir(pessoa);
+    public boolean adicionarPessoaLista(Pessoa pessoa){
+        boolean gravou = false;
+        if(Conexao.testarConexao()){
+            PessoaDAO pessoaDAO = new PessoaDAO();
+            gravou = pessoaDAO.inserir(pessoa);
         }
         atualizarBaseDados();
+        return gravou;
     }
 
-    public void atualizarPessoaLista(Pessoa pessoa, int posicao) {
-        //atualizar o objeto na posição X dentro do array
-        //this.listaPessoa.set(posicao, pessoa);
-        if(Conexao.getConexao() != null){
+    public boolean atualizarPessoaLista(Pessoa pessoa, int posicao) {
+        boolean atualizou = false;
+        if(Conexao.testarConexao()){
             PessoaDAO pessoaDAO = new PessoaDAO();
             //a tela cria um objeto novo (id = 0), então pego o id da pessoa que está na posição
             pessoa.setId(getListaPessoa().get(posicao).getId());
-            pessoaDAO.atualizar(pessoa);
+            atualizou = pessoaDAO.atualizar(pessoa);
         }
         atualizarBaseDados();
+        return atualizou;
     }
 
-    public void removerPessoaLista(int posicao) {
-        //remover o objeto na posição X dentro do array
-        //this.listaPessoa.remove(posicao);
-        if(Conexao.getConexao() != null){
+    public boolean removerPessoaLista(int posicao) {
+        boolean removeu = false;
+        if(Conexao.testarConexao()){
             PessoaDAO pessoaDAO = new PessoaDAO();
             Pessoa pessoa = getListaPessoa().get(posicao);
-            pessoaDAO.excluir(pessoa);
+            removeu = pessoaDAO.excluir(pessoa);
         }
         atualizarBaseDados();
+        return removeu;
     }
-    
+
     public void atualizarBaseDados(){
         listaPessoa = new ArrayList<>(); //zero a lista e atualizo no banco de dados
-        if(Conexao.getConexao() != null){
-            PessoaDAO pessoaDAO = new PessoaDAO();            
+        if(Conexao.testarConexao()){
+            PessoaDAO pessoaDAO = new PessoaDAO();
             listaPessoa = pessoaDAO.listar();
         }
     }

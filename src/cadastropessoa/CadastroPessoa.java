@@ -4,8 +4,6 @@
  */
 package cadastropessoa;
 
-import javax.swing.JOptionPane;
-
 /**
  *
  * @author Professor
@@ -16,8 +14,6 @@ public class CadastroPessoa {
      * @param args the command line arguments
      */
     public static void main(String[] args) {
-        // TODO code application logic here
-        //JOptionPane.showMessageDialog(null, "Oi!");
         Conexao.criarBaseDados(); //antes da tela, que já busca as pessoas no banco
         TelaPrincipal telaPrincipal = new TelaPrincipal();
         telaPrincipal.setSize(600,600);
