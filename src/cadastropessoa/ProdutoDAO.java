@@ -3,6 +3,7 @@ package cadastropessoa;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,26 +14,24 @@ public class ProdutoDAO {
     public boolean inserir(Produto p){
         String sql = "INSERT INTO produto(nome, preco, estoque, fornecedor_id) " +
                      "VALUES(?,?,?,?)";
-        boolean resposta = false;
-        try{
-            Connection con = Conexao.getConexao();
+        try(Connection con = Conexao.getConexao();
             PreparedStatement ps = con.prepareStatement(sql,
-                    Statement.RETURN_GENERATED_KEYS);
+                    Statement.RETURN_GENERATED_KEYS)){
             ps.setString(1, p.getNome());
             ps.setDouble(2, p.getPreco());
             ps.setInt(3, p.getEstoque());
             ps.setInt(4, p.getFornecedor().getId());
             ps.executeUpdate();
-            ResultSet result = ps.getGeneratedKeys();
-            result.next();
-            p.setId(result.getInt(1));
-            resposta = true;
+            try(ResultSet result = ps.getGeneratedKeys()){
+                result.next();
+                p.setId(result.getInt(1));
+            }
+            return true;
         }catch(Exception ex){
             JOptionPane.showMessageDialog(null,
-                    "Erro ao inserir: " + ex.getMessage());
-            resposta = false;
+                    "Erro ao inserir produto: " + ex.getMessage());
+            return false;
         }
-        return resposta;
     }
 
     public boolean atualizar(Produto p){
@@ -41,40 +40,40 @@ public class ProdutoDAO {
                      "preco = ?, " +
                      "estoque = ?, " +
                      "fornecedor_id = ? WHERE id = ?";
-        boolean resposta = false;
-        try{
-            Connection con = Conexao.getConexao();
-            PreparedStatement ps = con.prepareStatement(sql);
+        try(Connection con = Conexao.getConexao();
+            PreparedStatement ps = con.prepareStatement(sql)){
             ps.setString(1, p.getNome());
             ps.setDouble(2, p.getPreco());
             ps.setInt(3, p.getEstoque());
             ps.setInt(4, p.getFornecedor().getId());
             ps.setInt(5, p.getId());
             ps.executeUpdate();
-            resposta = true;
+            return true;
         }catch(Exception ex){
             JOptionPane.showMessageDialog(null,
-                    "Erro ao atualizar: " + ex.getMessage());
-            resposta = false;
+                    "Erro ao atualizar produto: " + ex.getMessage());
+            return false;
         }
-        return resposta;
     }
 
     public boolean excluir(Produto p){
         String sql = "DELETE FROM produto WHERE id = ?";
-        boolean resposta = false;
-        try{
-            Connection con = Conexao.getConexao();
-            PreparedStatement ps = con.prepareStatement(sql);
+        try(Connection con = Conexao.getConexao();
+            PreparedStatement ps = con.prepareStatement(sql)){
             ps.setInt(1, p.getId());
             ps.executeUpdate();
-            resposta = true;
+            return true;
+        }catch(SQLIntegrityConstraintViolationException ex){
+            JOptionPane.showMessageDialog(null,
+                    "Não é possível excluir o produto \"" + p.getNome() + "\":\n" +
+                    "ele já foi vendido e aparece em vendas registradas.",
+                    "Exclusão não permitida", JOptionPane.WARNING_MESSAGE);
+            return false;
         }catch(Exception ex){
             JOptionPane.showMessageDialog(null,
-                    "Erro ao deletar: " + ex.getMessage());
-            resposta = false;
+                    "Erro ao excluir produto: " + ex.getMessage());
+            return false;
         }
-        return resposta;
     }
 
     public List<Produto> listar(){
@@ -87,12 +86,11 @@ public class ProdutoDAO {
                      "  ON pr.fornecedor_id = pj.pessoa_id " +
                      " INNER JOIN pessoa pe " +
                      "  ON pj.pessoa_id = pe.id " +
-                     "ORDER BY pr.id;";
+                     "ORDER BY pr.id";
         List<Produto> listaProduto = new ArrayList<>();
-        try{
-            Connection con = Conexao.getConexao();
+        try(Connection con = Conexao.getConexao();
             PreparedStatement ps = con.prepareStatement(sql);
-            ResultSet rs = ps.executeQuery();
+            ResultSet rs = ps.executeQuery()){
             while(rs.next()){
                 PessoaJuridica fornecedor = new PessoaJuridica(
                         rs.getString("fornecedor_nome"),

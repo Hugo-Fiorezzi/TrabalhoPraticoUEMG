@@ -7,7 +7,7 @@ package cadastropessoa;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,115 +18,123 @@ import javax.swing.JOptionPane;
  * @author Professor
  */
 public class PessoaDAO {
-    
+
     // Função de inserir registro no BD
     public boolean inserir(Pessoa p){
         String sql = "INSERT INTO pessoa(nome, endereco, email) " +
                      "VALUES(?,?,?)";
-        boolean resposta = false;
-        try{
-            Connection con = Conexao.getConexao();
+        try(Connection con = Conexao.getConexao()){
             //1o gravar Pessoa, depois ver se é PJ ou PF e gravar
-            PreparedStatement ps = con.prepareStatement(sql,
-                    Statement.RETURN_GENERATED_KEYS);
-            //Agora inserir os parâmetros
-            ps.setString(1, p.getNome());
-            ps.setString(2, p.getEndereco());
-            ps.setString(3, p.getEmail());
-            ps.executeUpdate();
-            ResultSet result = ps.getGeneratedKeys(); //retorna a chave primária
-            result.next();
-            // coloco no objeto 'p' o ID que foi criado no insert do BD
-            p.setId(result.getInt(1)); 
+            try(PreparedStatement ps = con.prepareStatement(sql,
+                    Statement.RETURN_GENERATED_KEYS)){
+                //Agora inserir os parâmetros
+                ps.setString(1, p.getNome());
+                ps.setString(2, p.getEndereco());
+                ps.setString(3, p.getEmail());
+                ps.executeUpdate();
+                try(ResultSet result = ps.getGeneratedKeys()){ //retorna a chave primária
+                    result.next();
+                    // coloco no objeto 'p' o ID que foi criado no insert do BD
+                    p.setId(result.getInt(1));
+                }
+            }
             //Agorar gravar PF ou PJ
             if(p instanceof PessoaFisica){
-                sql = "INSERT INTO pessoa_fisica(pessoa_id, cpf) " + 
+                sql = "INSERT INTO pessoa_fisica(pessoa_id, cpf) " +
                       "VALUES(?,?)";
-                ps = con.prepareStatement(sql);
-                //parâmetros:
-                ps.setInt(1, p.getId());
-                // o 'p' é por natureza somente Pessoa, mas por
-                //  conta do Polimorfismo, ele tem os dados da PessoaFisica.
-                //  Para acessar o campo da PessoaFisica, faço um processo
-                //  chamado 'cast' que é 'conversão' de Pessoa para PessoaFisica
-                ps.setString(2, ((PessoaFisica) p).getCpf());
+                try(PreparedStatement ps = con.prepareStatement(sql)){
+                    //parâmetros:
+                    ps.setInt(1, p.getId());
+                    // o 'p' é por natureza somente Pessoa, mas por
+                    //  conta do Polimorfismo, ele tem os dados da PessoaFisica.
+                    //  Para acessar o campo da PessoaFisica, faço um processo
+                    //  chamado 'cast' que é 'conversão' de Pessoa para PessoaFisica
+                    ps.setString(2, ((PessoaFisica) p).getCpf());
+                    ps.executeUpdate();
+                }
             }else{
-                sql = "INSERT INTO pessoa_juridica(pessoa_id, cnpj," + 
+                sql = "INSERT INTO pessoa_juridica(pessoa_id, cnpj," +
                         "nome_fantasia) VALUES(?,?,?)";
-                ps = con.prepareStatement(sql);
-                //parametros
-                ps.setInt(1, p.getId());
-                ps.setString(2, ((PessoaJuridica) p).getCnpj());
-                ps.setString(3, ((PessoaJuridica) p).getNomeFantasia());                
+                try(PreparedStatement ps = con.prepareStatement(sql)){
+                    //parametros
+                    ps.setInt(1, p.getId());
+                    ps.setString(2, ((PessoaJuridica) p).getCnpj());
+                    ps.setString(3, ((PessoaJuridica) p).getNomeFantasia());
+                    ps.executeUpdate();
+                }
             }
-            ps.executeUpdate();            
-            resposta = true;
+            return true;
         }catch(Exception ex){
-            JOptionPane.showMessageDialog(null, 
+            JOptionPane.showMessageDialog(null,
                     "Erro ao inserir: " + ex.getMessage());
-            resposta = false;
+            return false;
         }
-        return resposta;
     }
-    
+
     //Função para atualizar uma pessoa
     public boolean atualizar(Pessoa p){
         String sql = "UPDATE pessoa SET " +
-                     "nome = ?, " + 
-                     "endereco = ?, " + 
-                     "email = ? WHERE id = ?";        
-        boolean resposta = false;
-        try{
-            Connection con = Conexao.getConexao();
-            PreparedStatement ps = con.prepareStatement(sql);
-            //Parametros:
-            ps.setString(1, p.getNome());
-            ps.setString(2, p.getEndereco());
-            ps.setString(3, p.getEmail());
-            ps.setInt(4, p.getId());
-            ps.executeUpdate();
+                     "nome = ?, " +
+                     "endereco = ?, " +
+                     "email = ? WHERE id = ?";
+        try(Connection con = Conexao.getConexao()){
+            try(PreparedStatement ps = con.prepareStatement(sql)){
+                //Parametros:
+                ps.setString(1, p.getNome());
+                ps.setString(2, p.getEndereco());
+                ps.setString(3, p.getEmail());
+                ps.setInt(4, p.getId());
+                ps.executeUpdate();
+            }
             if(p instanceof PessoaFisica){
                 sql = "UPDATE pessoa_fisica SET cpf = ? WHERE pessoa_id = ?";
-                ps = con.prepareStatement(sql);
-                ps.setString(1, ((PessoaFisica) p).getCpf());
-                ps.setInt(2, p.getId());
+                try(PreparedStatement ps = con.prepareStatement(sql)){
+                    ps.setString(1, ((PessoaFisica) p).getCpf());
+                    ps.setInt(2, p.getId());
+                    ps.executeUpdate();
+                }
             }else{
                 sql = "UPDATE pessoa_juridica SET cnpj = ?, nome_fantasia = ? "
                         + "WHERE pessoa_id = ?";
-                ps = con.prepareStatement(sql);
-                ps.setString(1, ((PessoaJuridica) p).getCnpj());
-                ps.setString(2, ((PessoaJuridica) p).getNomeFantasia());
-                ps.setInt(3, p.getId());
+                try(PreparedStatement ps = con.prepareStatement(sql)){
+                    ps.setString(1, ((PessoaJuridica) p).getCnpj());
+                    ps.setString(2, ((PessoaJuridica) p).getNomeFantasia());
+                    ps.setInt(3, p.getId());
+                    ps.executeUpdate();
+                }
             }
-            ps.executeUpdate();
-            resposta = true;
+            return true;
         }catch(Exception ex){
-            JOptionPane.showMessageDialog(null, 
+            JOptionPane.showMessageDialog(null,
                     "Erro ao atualizar: " + ex.getMessage());
-            resposta = false;
-        }        
-        return resposta;
+            return false;
+        }
     }
-    
+
     //Função para excluir uma pessoa
     public boolean excluir(Pessoa p){
         String sql = "DELETE FROM pessoa WHERE id = ?";
-        boolean resposta = false;
-        try{
-            Connection con = Conexao.getConexao();
-            PreparedStatement ps = con.prepareStatement(sql);
+        try(Connection con = Conexao.getConexao();
+            PreparedStatement ps = con.prepareStatement(sql)){
             ps.setInt(1, p.getId());
             ps.executeUpdate();
-            resposta = true;
+            return true;
+        }catch(SQLIntegrityConstraintViolationException ex){
+            String motivo = (p instanceof PessoaJuridica)
+                    ? "ela é fornecedora de produtos cadastrados."
+                    : "ela é cliente em vendas registradas.";
+            JOptionPane.showMessageDialog(null,
+                    "Não é possível excluir \"" + p.getNome() + "\":\n" + motivo,
+                    "Exclusão não permitida", JOptionPane.WARNING_MESSAGE);
+            return false;
         }catch(Exception ex){
-            JOptionPane.showMessageDialog(null, 
+            JOptionPane.showMessageDialog(null,
                     "Erro ao deletar: " + ex.getMessage());
-            resposta = false;
+            return false;
         }
-        return resposta;
     }
-    
-    // Função para listar todas as pessoas do 
+
+    // Função para listar todas as pessoas do
     // banco de dados
     public List<Pessoa> listar(){
         String sql = "SELECT " +
@@ -138,10 +146,9 @@ public class PessoaDAO {
                      "    ON p.id = pj.pessoa_id " +
                      "ORDER BY p.id;";
         List<Pessoa> listaPessoa = new ArrayList<>();
-        try{
-            Connection con = Conexao.getConexao(); //Conecto no BD
+        try(Connection con = Conexao.getConexao(); //Conecto no BD
             PreparedStatement ps = con.prepareStatement(sql);
-            ResultSet rs = ps.executeQuery();
+            ResultSet rs = ps.executeQuery()){
             while(rs.next()){
                 Pessoa pessoa;
                 //verificar se a linha é PF ou PJ
@@ -167,10 +174,10 @@ public class PessoaDAO {
                 listaPessoa.add(pessoa); //adicionei a pessoa na lista
             }
         }catch(Exception ex){
-            JOptionPane.showMessageDialog(null, 
+            JOptionPane.showMessageDialog(null,
                     "Erro ao buscar Lista de Pessoas.\n" + ex.getMessage());
-        }        
+        }
         return listaPessoa;
     }
-    
+
 }

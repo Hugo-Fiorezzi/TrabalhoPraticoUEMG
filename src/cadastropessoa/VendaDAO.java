@@ -13,6 +13,78 @@ import javax.swing.JOptionPane;
 public class VendaDAO {
 
     public boolean inserir(Venda v){
+        if(!vendaValida(v)){
+            return false;
+        }
+        String sqlVenda = "INSERT INTO venda(data_venda, cliente_id) VALUES(?,?)";
+        String sqlEstoque = "UPDATE produto SET estoque = estoque - ? " +
+                            "WHERE id = ? AND estoque >= ?";
+        String sqlItem = "INSERT INTO item_venda(venda_id, produto_id, quantidade, valor_unitario) " +
+                         "VALUES(?,?,?,?)";
+
+        try(Connection con = Conexao.getConexao()){
+            if(con == null){
+                return false;
+            }
+            con.setAutoCommit(false);
+            try(PreparedStatement psVenda = con.prepareStatement(sqlVenda,
+                        Statement.RETURN_GENERATED_KEYS);
+                PreparedStatement psEstoque = con.prepareStatement(sqlEstoque);
+                PreparedStatement psItem = con.prepareStatement(sqlItem,
+                        Statement.RETURN_GENERATED_KEYS)){
+
+                LocalDateTime data = v.getDataVenda() != null ? v.getDataVenda() : LocalDateTime.now();
+                v.setDataVenda(data);
+                psVenda.setTimestamp(1, Timestamp.valueOf(data));
+                psVenda.setInt(2, v.getCliente().getId());
+                psVenda.executeUpdate();
+                try(ResultSet rs = psVenda.getGeneratedKeys()){
+                    rs.next();
+                    v.setId(rs.getInt(1));
+                }
+
+                for(ItemVenda item : v.getItens()){
+                    psEstoque.setInt(1, item.getQuantidade());
+                    psEstoque.setInt(2, item.getProduto().getId());
+                    psEstoque.setInt(3, item.getQuantidade());
+                    if(psEstoque.executeUpdate() == 0){
+                        con.rollback();
+                        desfazerIds(v);
+                        JOptionPane.showMessageDialog(null,
+                                "Estoque insuficiente para o produto \"" +
+                                item.getProduto().getNome() + "\".\n" +
+                                "A venda não foi gravada.",
+                                "Estoque insuficiente", JOptionPane.WARNING_MESSAGE);
+                        return false;
+                    }
+
+                    psItem.setInt(1, v.getId());
+                    psItem.setInt(2, item.getProduto().getId());
+                    psItem.setInt(3, item.getQuantidade());
+                    psItem.setDouble(4, item.getValorUnitario());
+                    psItem.executeUpdate();
+                    try(ResultSet rs = psItem.getGeneratedKeys()){
+                        rs.next();
+                        item.setId(rs.getInt(1));
+                    }
+                }
+                con.commit();
+                return true;
+            }catch(Exception ex){
+                con.rollback();
+                desfazerIds(v);
+                JOptionPane.showMessageDialog(null,
+                        "Erro ao gravar a venda. Nada foi gravado.\n" + ex.getMessage());
+                return false;
+            }
+        }catch(Exception ex){
+            JOptionPane.showMessageDialog(null,
+                    "Erro ao gravar a venda.\n" + ex.getMessage());
+            return false;
+        }
+    }
+
+    private boolean vendaValida(Venda v){
         if(v == null || v.getCliente() == null || v.getCliente().getId() == null || v.getCliente().getId() <= 0){
             JOptionPane.showMessageDialog(null, "Selecione um cliente válido.");
             return false;
@@ -35,92 +107,44 @@ public class VendaDAO {
                 return false;
             }
         }
-        String sql = "INSERT INTO venda(data_venda, cliente_id) " +
-                     "VALUES(?,?)";
-        boolean resposta = false;
-        Connection con = Conexao.getConexao();
-        if(con == null){
-            return false;
+        return true;
+    }
+
+    private void desfazerIds(Venda v){
+        v.setId(0);
+        for(ItemVenda item : v.getItens()){
+            item.setId(0);
         }
-        try{
-            con.setAutoCommit(false);
-            PreparedStatement ps = con.prepareStatement(sql,
-                    Statement.RETURN_GENERATED_KEYS);
-            LocalDateTime data = v.getDataVenda() != null ? v.getDataVenda() : LocalDateTime.now();
-            v.setDataVenda(data);
-            ps.setTimestamp(1, Timestamp.valueOf(data));
-            ps.setInt(2, v.getCliente().getId());
-            ps.executeUpdate();
-            ResultSet result = ps.getGeneratedKeys();
-            result.next();
-            v.setId(result.getInt(1));
-            String sqlEstoque = "UPDATE produto SET estoque = estoque - ? WHERE id = ? AND estoque >= ?";
-            String sqlItem = "INSERT INTO item_venda(venda_id, produto_id, quantidade, valor_unitario) " +
-                             "VALUES(?,?,?,?)";
-            for(ItemVenda item : v.getItens()){
-                PreparedStatement psEstoque = con.prepareStatement(sqlEstoque);
-                psEstoque.setInt(1, item.getQuantidade());
-                psEstoque.setInt(2, item.getProduto().getId());
-                psEstoque.setInt(3, item.getQuantidade());
-                int atualizados = psEstoque.executeUpdate();
-                if(atualizados == 0){
-                    con.rollback();
-                    v.setId(0);
-                    for(ItemVenda it : v.getItens()){
-                        it.setId(0);
-                    }
-                    JOptionPane.showMessageDialog(null,
-                            "Estoque insuficiente para o produto: " + item.getProduto().getNome());
-                    return false;
-                }
-                PreparedStatement psItem = con.prepareStatement(sqlItem, Statement.RETURN_GENERATED_KEYS);
-                psItem.setInt(1, v.getId());
-                psItem.setInt(2, item.getProduto().getId());
-                psItem.setInt(3, item.getQuantidade());
-                psItem.setDouble(4, item.getValorUnitario());
-                psItem.executeUpdate();
-                ResultSet rsItem = psItem.getGeneratedKeys();
-                rsItem.next();
-                item.setId(rsItem.getInt(1));
-            }
-            con.commit();
-            resposta = true;
-        }catch(Exception ex){
-            try{
-                con.rollback();
-            }catch(Exception e){
-            }
-            v.setId(0);
-            for(ItemVenda it : v.getItens()){
-                it.setId(0);
-            }
-            JOptionPane.showMessageDialog(null,
-                    "Erro ao inserir: " + ex.getMessage());
-            resposta = false;
-        }finally{
-            try{
-                con.setAutoCommit(true);
-            }catch(Exception e){
-            }
-        }
-        return resposta;
     }
 
     public boolean excluir(Venda v){
         String sql = "DELETE FROM venda WHERE id = ?";
-        boolean resposta = false;
-        try{
-            Connection con = Conexao.getConexao();
-            PreparedStatement ps = con.prepareStatement(sql);
+        try(Connection con = Conexao.getConexao();
+            PreparedStatement ps = con.prepareStatement(sql)){
             ps.setInt(1, v.getId());
             ps.executeUpdate();
-            resposta = true;
+            return true;
         }catch(Exception ex){
             JOptionPane.showMessageDialog(null,
-                    "Erro ao deletar: " + ex.getMessage());
-            resposta = false;
+                    "Erro ao excluir venda: " + ex.getMessage());
+            return false;
         }
-        return resposta;
+    }
+
+    public double calcularTotal(int vendaId){
+        String sql = "SELECT SUM(quantidade * valor_unitario) AS total " +
+                     "FROM item_venda WHERE venda_id = ?";
+        try(Connection con = Conexao.getConexao();
+            PreparedStatement ps = con.prepareStatement(sql)){
+            ps.setInt(1, vendaId);
+            try(ResultSet rs = ps.executeQuery()){
+                return rs.next() ? rs.getDouble("total") : 0;
+            }
+        }catch(Exception ex){
+            JOptionPane.showMessageDialog(null,
+                    "Erro ao calcular o total da venda.\n" + ex.getMessage());
+            return 0;
+        }
     }
 
     public List<Venda> listar(){
@@ -133,12 +157,11 @@ public class VendaDAO {
                      "  ON v.cliente_id = pf.pessoa_id " +
                      " INNER JOIN pessoa pe " +
                      "  ON pf.pessoa_id = pe.id " +
-                     "ORDER BY v.id;";
+                     "ORDER BY v.id";
         List<Venda> listaVenda = new ArrayList<>();
-        try{
-            Connection con = Conexao.getConexao();
+        try(Connection con = Conexao.getConexao();
             PreparedStatement ps = con.prepareStatement(sql);
-            ResultSet rs = ps.executeQuery();
+            ResultSet rs = ps.executeQuery()){
             while(rs.next()){
                 PessoaFisica cliente = new PessoaFisica(
                         rs.getString("nome"),
@@ -177,34 +200,36 @@ public class VendaDAO {
                      " INNER JOIN pessoa pe " +
                      "  ON pj.pessoa_id = pe.id " +
                      "WHERE iv.venda_id = ? " +
-                     "ORDER BY iv.id;";
+                     "ORDER BY iv.id";
         List<ItemVenda> listaItens = new ArrayList<>();
-        PreparedStatement ps = con.prepareStatement(sql);
-        ps.setInt(1, vendaId);
-        ResultSet rs = ps.executeQuery();
-        while(rs.next()){
-            PessoaJuridica fornecedor = new PessoaJuridica(
-                    rs.getString("fornecedor_nome"),
-                    rs.getString("endereco"),
-                    rs.getString("email"),
-                    rs.getString("cnpj"),
-                    rs.getString("nome_fantasia")
-            );
-            fornecedor.setId(rs.getInt("fornecedor_id"));
-            Produto produto = new Produto(
-                    rs.getString("produto_nome"),
-                    rs.getDouble("preco"),
-                    rs.getInt("estoque"),
-                    fornecedor
-            );
-            produto.setId(rs.getInt("produto_id"));
-            ItemVenda item = new ItemVenda(
-                    produto,
-                    rs.getInt("quantidade"),
-                    rs.getDouble("valor_unitario")
-            );
-            item.setId(rs.getInt("id"));
-            listaItens.add(item);
+        try(PreparedStatement ps = con.prepareStatement(sql)){
+            ps.setInt(1, vendaId);
+            try(ResultSet rs = ps.executeQuery()){
+                while(rs.next()){
+                    PessoaJuridica fornecedor = new PessoaJuridica(
+                            rs.getString("fornecedor_nome"),
+                            rs.getString("endereco"),
+                            rs.getString("email"),
+                            rs.getString("cnpj"),
+                            rs.getString("nome_fantasia")
+                    );
+                    fornecedor.setId(rs.getInt("fornecedor_id"));
+                    Produto produto = new Produto(
+                            rs.getString("produto_nome"),
+                            rs.getDouble("preco"),
+                            rs.getInt("estoque"),
+                            fornecedor
+                    );
+                    produto.setId(rs.getInt("produto_id"));
+                    ItemVenda item = new ItemVenda(
+                            produto,
+                            rs.getInt("quantidade"),
+                            rs.getDouble("valor_unitario")
+                    );
+                    item.setId(rs.getInt("id"));
+                    listaItens.add(item);
+                }
+            }
         }
         return listaItens;
     }
